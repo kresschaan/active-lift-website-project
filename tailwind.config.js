@@ -15,13 +15,10 @@ export default {
                 outline: "rgb(var(--outline))",
                 "tertiary-1": "rgb(var(--tertiary-1))",
             },
-            fontFamily: {},
         },
         fontFamily: {
-            "pt-sans": ["sans", "PTSans-Regular"],
-            "pt-sans-bold": ["sans", "PTSans-Bold"],
-            "pt-serif": ["serif", "PTSerif-Regular"],
-            "pt-serif-italic": ["serif", "PTSerif-Italic"],
+            "pt-sans": ["PT Sans", "sans-serif"],
+            "pt-serif": ["PT Serif", "serif"],
         },
         backgroundImage: {
             feature:
