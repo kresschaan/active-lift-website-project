@@ -1,93 +1,88 @@
 # Active Lift
 
-Active Lift is an online supplement store offering a wide range of gym equipment, vitamins, and other health and wellness products.
+A demo supplement store: browse products, fill a cart and pay with Stripe. This repository is the React storefront. The API lives in [active-lift-server](https://github.com/kresschaan/active-lift-server).
 
-![Alt text](/active-lift-github-cover.png?raw=true "Active Lift")
+[Live demo](https://active-lift-website-project.vercel.app/)
 
-## Demo
-
-Here is a live demo of the project https://active-lift-website-project.vercel.app/
-
-## Table of Contents
-
--   [Project Name](#project-name)
-    -   [Table of Contents](#table-of-contents)
-    -   [Description](#description)
-    -   [Features](#features)
-    -   [Getting Started](#getting-started)
-        -   [Prerequisites](#prerequisites)
-        -   [Installation](#installation)
-    -   [Usage](#usage)
-    -   [Contributing](#contributing)
-    -   [License](#license)
-    -   [Acknowledgments](#acknowledgments)
-
-## Description
-
-Active Lift is your go-to online supplement store, offering a diverse range of health and wellness products, including supplements and related items. Our platform is designed to make it easy for individuals to explore, purchase, and receive high-quality products to support their health and well-being.
-
-### Hosting and Technology:
-
--   Frontend: The project is built using a React application structure powered by Vite, a modern build tool for web development. This ensures a fast and efficient user experience on the website.
--   Backend: For handling data and requests, the project relies on an ExpressJS server, a popular Node.js framework known for its speed and flexibility. The backend server is responsible for managing various aspects of the online store, such as product information, user accounts, and order processing.
--   Database: To securely store and manage data, the project connects to a MongoDB Cloud database. MongoDB is a NoSQL database that excels in scalability and flexibility, making it a suitable choice for this online store's data needs.
--   The website's frontend is hosted on Vercel, a cloud platform for front-end projects, known for its ease of deployment and scalability.
--   The backend server is hosted on Render, a platform that simplifies server deployment and management, ensuring reliable and efficient backend operations.
-
-This setup ensures a seamless online shopping experience for customers, with a performant frontend, a robust backend, and secure payment processing powered by Stripe.
-
-Including Stripe in your project's technology stack is important for users and contributors to understand how payments are handled in your online store.
+![Active Lift shop page with filters and product cards](docs/images/shop.jpg)
 
 ## Features
 
-List some key features of your project.
+- Product list with search, category, brand and price sorting
+- Product pages with image gallery, varieties and their own URLs
+- Cart that survives a reload, with delivery or in-store pickup
+- Address form and Stripe payment form, with retry after a declined card
+- Order confirmation page that shows whether the payment was received
 
--   Homepage for displaying the main contents of the website.
--   Shop allows individuals to browse through the products that are sold and allow them to purchase them.
--   Supplements features or advertises a couple of in house products.
--   Cart allows individuals to review saved items that are to be bought in the future or currently added to their list.
--   Checkout allows individuals to add their address and pay for the product they will be buying.
+![Cart page with the order summary](docs/images/cart.jpg)
 
-## Getting Started
+## Stack
 
-To get started with Active Lift, follow these instructions:
+React 19, React Router 7, Redux Toolkit with RTK Query, React Hook Form, Stripe Elements, Tailwind CSS 3 and Vite 8. Tests use Vitest, Testing Library and Mock Service Worker. The storefront is hosted on Vercel and the API on Render.
 
-### Prerequisites
+## How it is organised
 
-After cloning the project, it should work as expected. Here's a list of the dependencies used:
+```
+src/
+  Layout/       Pages and the sections of the home page
+  Components/   Smaller pieces used by the pages
+  store/        API endpoints, cart state, and saving the cart
+  lib/          Money, product filtering and Stripe.js loading
+  content/      Policy texts
+  routes.jsx    All routes. Pages other than home load on demand
+```
 
--   @reduxjs/toolkit: ^1.9.7,
--   @stripe/react-stripe-js: ^2.3.1,
--   @stripe/stripe-js: ^2.1.7,
--   axios: ^1.5.1,
--   react: ^18.2.0,
--   react-dom: ^18.2.0,
--   react-hook-form: ^7.47.0,
--   react-icons: ^4.11.0,
--   react-redux: ^8.1.3,
--   react-router-dom: ^6.16.0,
--   redux-persist: ^6.0.0
+### Decisions worth knowing
 
-### Installation
+- **The browser never decides the price.** Checkout sends product ids, varieties and quantities. The server answers with the totals it will charge, and the payment page shows those. Totals in the cart are an estimate worked out in integer cents.
+- **The order exists before the payment.** The card fields are validated, then the order is saved as pending, then the payment is confirmed. A declined card is retried against the same order.
+- **The cart is emptied once per order.** Reopening the confirmation page later does not clear a newer cart.
+- **Checkout steps are guarded by state.** `/shipping` needs items in the cart and `/checkout` also needs an address, so reloading or opening a link directly works.
+- **Storage is small and explicit.** `src/store/persistence.js` keeps the cart in `localStorage` and the address in `sessionStorage`. It also carries over carts saved by the earlier redux-persist version.
 
-1. Clone the repository.
-2. Navigate to the project directory.
-3. Install dependencies using npm install or yarn install.
-4. Run npm run dev.
-5. Start exploring the website.
+## Setup
 
-## Usage
+You need Node 24 and a running [active-lift-server](https://github.com/kresschaan/active-lift-server).
 
-1. View the website and interact with the items and nav.
-2. Browse for products on the shop and buy them.
+```sh
+npm ci
+cp .env.example .env   # then add a Stripe test mode publishable key
+npm run dev            # http://localhost:5173
+```
 
-## Contributing
+| Variable                      | Required     | Default                                                          | Purpose                |
+| ----------------------------- | ------------ | ---------------------------------------------------------------- | ---------------------- |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | for checkout |                                                                  | Stripe publishable key |
+| `VITE_API_URL`                | no           | `http://localhost:3010` in development, the hosted API in builds | Address of the API     |
 
-Currently, the project is not open for contributions.
+Both values end up in the browser bundle, so never put a secret in them. `VITE_STRIPE_PUBLIC_URL`, used by earlier versions, is no longer read.
+
+To pay in Stripe test mode, use card 4242 4242 4242 4242 with any future date and any CVC.
+
+| Command                | What it does                                  |
+| ---------------------- | --------------------------------------------- |
+| `npm run dev`          | Start the development server                  |
+| `npm run build`        | Build to `dist/`                              |
+| `npm run preview`      | Serve the build                               |
+| `npm test`             | Run the tests                                 |
+| `npm run lint`         | Run ESLint, including accessibility rules     |
+| `npm run format:check` | Check formatting. `npm run format` applies it |
+
+## Deploying
+
+This version of checkout needs the matching version of active-lift-server. Deploy the server first and the storefront directly after it. If only one side is updated, browsing and the cart still work, but checkout shows an error and nobody is charged.
+
+## Known limitations
+
+- This is a demo store. Nothing is shipped and no email is sent.
+- There are no user accounts. An order can only be viewed in the browser that placed it.
+- Stock and tax are not handled.
+- The category and brand filters are fixed lists, not read from the catalogue.
+- Some brand colors, such as white text on purple buttons, fall slightly short of WCAG AA contrast.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
+The code is licensed under the MIT License. See [LICENSE.md](LICENSE.md). Photos, product images and brand names belong to their owners and are not covered by it. The PT Sans and PT Serif fonts are used under the SIL Open Font License.
 
 ## Acknowledgments
 
@@ -95,12 +90,12 @@ I would like to credit and attribute the following third party resources:
 
 ### Photos and Images:
 
--   [Icon by Elite Art from Flaticon](https://www.flaticon.com/free-icon/letter-m_11492717?term=letter+m&page=1&position=1&origin=search&related_id=11492717)
--   [Image by bruce mars on Unsplash](https://unsplash.com/photos/three-women-kneeling-inside-building-at-daytime-ZXq7xoo98b0)
--   [Image by Nature Zen on Unsplash](https://unsplash.com/photos/a-couple-of-bowls-of-food-on-a-table-ViScW8_wJSg)
--   [Image by LyleFuel from Unsplash](https://unsplash.com/photos/pink-liquid-in-clear-drinking-glass-C05u9Xh37to)
--   [Image by Vector Corp from Freepik](https://www.freepik.com/free-vector/geometric-mosaic-tile-shape-background_26323841.htm#query=light%20patterns&position=9&from_view=keyword&track=ais)
--   [Image by Mike Thurston from Generation Iron](https://generationiron.com/wp-content/uploads/2021/10/header-1-1.jpg)
--   [Image by Vladislava from Essentially Sports](https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcQrBTtFZIc0pfp-JXGeSpJpNesyRiPFoz9-7rnvtsDkFjW1ONsL)
--   [Image by Chris Bumstead from Twitter(@c_bumstead)](https://twitter.com/c_bumstead/status/1486480564001595394)
--   [Product Images from Whey King Nation](https://www.wheykingsupplements.com/)
+- [Icon by Elite Art from Flaticon](https://www.flaticon.com/free-icon/letter-m_11492717?term=letter+m&page=1&position=1&origin=search&related_id=11492717)
+- [Image by bruce mars on Unsplash](https://unsplash.com/photos/three-women-kneeling-inside-building-at-daytime-ZXq7xoo98b0)
+- [Image by Nature Zen on Unsplash](https://unsplash.com/photos/a-couple-of-bowls-of-food-on-a-table-ViScW8_wJSg)
+- [Image by LyleFuel from Unsplash](https://unsplash.com/photos/pink-liquid-in-clear-drinking-glass-C05u9Xh37to)
+- [Image by Vector Corp from Freepik](https://www.freepik.com/free-vector/geometric-mosaic-tile-shape-background_26323841.htm#query=light%20patterns&position=9&from_view=keyword&track=ais)
+- [Image by Mike Thurston from Generation Iron](https://generationiron.com/wp-content/uploads/2021/10/header-1-1.jpg)
+- [Image by Vladislava from Essentially Sports](https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcQrBTtFZIc0pfp-JXGeSpJpNesyRiPFoz9-7rnvtsDkFjW1ONsL)
+- [Image by Chris Bumstead from Twitter(@c_bumstead)](https://twitter.com/c_bumstead/status/1486480564001595394)
+- [Product Images from Whey King Nation](https://www.wheykingsupplements.com/)

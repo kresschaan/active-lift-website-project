@@ -1,32 +1,29 @@
 import { FaStar } from "react-icons/fa";
 
-function getRandomInt(max) {
-    return Math.floor(Math.random() * max);
-}
-
+/** Shows stars only when the stored review is a rating from 0 to 5. */
 function Reviews({ review }) {
-    const reviews = getRandomInt(5);
-    const unreviewed = 5 - reviews;
+    if (!review) return null;
 
-    const rated = [...Array(reviews)].map((data, index) => {
-        return (
-            <FaStar
-                key={"unrated" + index}
-                className="text-yellow-300"
-                size={30}
-            ></FaStar>
-        );
-    });
-
-    const unrated = [...Array(unreviewed)].map((data, index) => {
-        return <FaStar key={"unrated" + index} size={30}></FaStar>;
-    });
+    const rating = Number(review);
+    const hasRating = rating >= 0 && rating <= 5;
 
     return (
         <div className="flex flex-row items-center justify-center p-2">
-            {rated}
-            {unrated}
-            <p className="pl-2 pt-1 text-xl">{review}</p>
+            {hasRating &&
+                [1, 2, 3, 4, 5].map((star) => (
+                    <FaStar
+                        key={star}
+                        aria-hidden="true"
+                        className={
+                            star <= Math.round(rating) ? "text-yellow-300" : ""
+                        }
+                        size={30}
+                    />
+                ))}
+            <p className="pl-2 pt-1 text-xl">
+                {review}
+                {hasRating && <span className="sr-only"> out of 5 stars</span>}
+            </p>
         </div>
     );
 }

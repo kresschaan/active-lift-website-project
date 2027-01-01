@@ -1,136 +1,139 @@
-import { useNavigate } from "react-router-dom";
-import useNavsContext from "../hooks/use-navs-context";
-import Navigation from "./Navigation";
-import PolicyItems from "../Components/PolicyItems";
-import NavFooterItem from "../Components/NavFooterItem";
+import { Link } from "react-router-dom";
+
+const ATHLETES = [
+    { name: "CHRIS BUMSTEAD", image: "chris-bumstead.jpeg" },
+    { name: "VLADISLAVA", image: "vladislava.jpg" },
+    { name: "MIKE THURSTON", image: "mike-thurston.jpeg" },
+];
+
+const POLICY_LINKS = [
+    { to: "/policy/privacy", label: "Privacy Policy" },
+    { to: "/policy/shipping", label: "Shipping Policy" },
+    { to: "/policy/returnsrefund", label: "Returns and Refunds Policy" },
+];
+
+const MENU_LINKS = [
+    { to: "/home", label: "Home", section: true },
+    { to: "/shop", label: "Shop" },
+    { to: "/supplements", label: "Supplements", section: true },
+    { to: "/contactus", label: "Contact Us", section: true },
+    { to: "/cart", label: "Cart" },
+];
+
+const MAP_URL =
+    "https://www.google.com/maps/search/?api=1&query=945+New+Saddle+Drive+West+Springfield+MA+01089";
+
+const contactClass = "pb-2 font-pt-serif text-xl hover:underline";
+
+function FooterLinks({ title, links, className }) {
+    return (
+        <div className={`flex flex-col items-center ${className}`}>
+            <h2 className="pb-2 font-pt-sans text-2xl">{title}</h2>
+            {links.map(({ to, label, section }) => (
+                <Link
+                    key={to}
+                    to={to}
+                    preventScrollReset={section}
+                    className="pb-2 font-pt-serif text-xl hover:text-primary-1"
+                >
+                    {label}
+                </Link>
+            ))}
+        </div>
+    );
+}
 
 function Footer() {
-    const navigate = useNavigate();
-    const publicDIR = import.meta.env.VITE_STRIPE_PUBLIC_URL;
-    const { elementRefs } = useNavsContext();
-
-    const handleEmail = () => {
-        window.open(
-            "mailto:customerserv@example.com?subject=Inquiry Active Lift&body="
-        );
-    };
-
-    const handleNav = (endpoint) => {
-        navigate(endpoint);
-    };
-
-    const handleAddress = (endpoint) => {
-        window.open(
-            "https://www.google.com/maps/@42.3639022,-71.1543371,3a,75y,223.29h,88.67t/data=!3m7!1e1!3m5!1som1eg2H_Jbleza-M1fh2zg!2e0!6shttps:%2F%2Fstreetviewpixels-pa.googleapis.com%2Fv1%2Fthumbnail%3Fpanoid%3Dom1eg2H_Jbleza-M1fh2zg%26cb_client%3Dmaps_sv.tactile.gps%26w%3D203%26h%3D100%26yaw%3D205.91486%26pitch%3D0%26thumbfov%3D100!7i16384!8i8192?entry=ttu",
-            "_blank"
-        );
-    };
-
     return (
-        <div className="pattern-img-background">
-            {/* <div className="absolute -translate-x-1/4 -translate-y-[180px]"></div> */}
-
-            <div className="flex flex-col items-center justify-center pt-20 text-center">
-                <h1 className="mb-6 font-pt-sans text-4xl font-bold text-primary-1">
-                    OUR ATHLETES
-                </h1>
-            </div>
+        <section className="pattern-img-background">
+            <h2 className="mb-6 pt-20 text-center font-pt-sans text-4xl font-bold text-primary-1">
+                OUR ATHLETES
+            </h2>
 
             <div className="align-center mb-20 mr-8 flex flex-col justify-center p-10 lg:mr-0 lg:flex-row lg:justify-around">
-                <div className="position relative m-6 w-full border lg:w-4/12">
-                    <img
-                        className="h-[600px] object-cover lg:h-full"
-                        src="/images/footer/chris-bumstead.jpeg"
-                        alt="Chris Bumstead - Active Lift"
-                        draggable="false"
-                        loading="lazy"
-                    />
-                    <h2 className="absolute bottom-0 z-30 mb-10 -translate-x-8 bg-tertiary-1 p-6 font-pt-sans text-2xl tracking-widest text-white">
-                        CHRIS BUMSTEAD
-                    </h2>
-                </div>
-                <div className="position relative m-6 w-full border lg:w-4/12">
-                    <img
-                        className="h-[600px] w-full object-cover lg:h-full"
-                        src="/images/footer/vladislava.jpg"
-                        alt="Vladislava - Active Lift"
-                        draggable="false"
-                        loading="lazy"
-                    />
-                    <h2 className="absolute bottom-0 z-30 mb-10 -translate-x-8 bg-tertiary-1 p-6 font-pt-sans text-2xl tracking-widest text-white">
-                        VLADISLAVA
-                    </h2>
-                </div>
-                <div className="position relative m-6 w-full border lg:w-4/12">
-                    <img
-                        className="h-[600px] object-cover lg:h-full"
-                        src="/images/footer/mike-thurston.jpeg"
-                        alt="Mike Thurston - Active Lift"
-                        draggable="false"
-                        loading="lazy"
-                    />
-                    <h2 className="absolute bottom-0 z-30 mb-10 -translate-x-8 bg-tertiary-1 p-6 font-pt-sans text-2xl tracking-widest text-white">
-                        MIKE THURSTON
-                    </h2>
-                </div>
-            </div>
-
-            <div className="flex h-2/5 flex-col bg-tertiary-1">
-                <div className="flex flex-col items-center justify-center p-10 text-white lg:flex-row">
-                    <div className="m-4 flex h-1/2 w-full flex-col items-center justify-center text-center">
-                        <PolicyItems></PolicyItems>
-                    </div>
-                    <NavFooterItem></NavFooterItem>
+                {ATHLETES.map(({ name, image }) => (
                     <div
-                        className="m-4 flex h-1/2 w-full flex-col items-center justify-center"
-                        ref={elementRefs.contactus}
+                        key={name}
+                        className="relative m-6 w-full border lg:w-4/12"
                     >
-                        <div className="flex flex-col items-center justify-center lg:items-start">
-                            <h2 className="pb-2 font-pt-sans text-2xl">
-                                CONTACT US
-                            </h2>
-                            <div
-                                className="pb-2 font-pt-serif text-xl hover:cursor-pointer hover:underline"
-                                onClick={handleEmail}
-                            >
-                                Email: customerserv@activelift.com
-                            </div>
-                            <a
-                                className="pb-2 font-pt-serif text-xl hover:cursor-pointer hover:underline"
-                                href="tel:1-877-538-5888"
-                            >
-                                Phone: +63 921 123 4341
-                            </a>
-                            <div
-                                className="group"
-                                onClick={() => handleAddress()}
-                            >
-                                <div className="font-pt-serif text-xl group-hover:cursor-pointer group-hover:underline">
-                                    Address: 945 New Saddle Drive West
-                                </div>
-                                <div className="font-pt-serif text-xl group-hover:cursor-pointer group-hover:underline">
-                                    Springfield, MA 01089
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div
-                    className="mb-32 flex w-full flex-row items-center justify-center pb-10 text-white hover:cursor-pointer"
-                    onClick={() => handleNav("/home")}
-                >
-                    <div className="flex flex-col items-center justify-center">
                         <img
-                            src="/images/main/white-logo.png"
-                            alt="Footer Logo - Active Lift"
+                            className="h-[600px] w-full object-cover lg:h-full"
+                            src={`/images/footer/${image}`}
+                            alt=""
                             draggable="false"
                             loading="lazy"
                         />
-                        <p className="font-pt-sans">2023 Active Lift, LLC</p>
+                        <h3 className="absolute bottom-0 z-30 mb-10 -translate-x-8 bg-tertiary-1 p-6 font-pt-sans text-2xl tracking-widest text-white">
+                            {name}
+                        </h3>
                     </div>
-                </div>
+                ))}
             </div>
-        </div>
+
+            <footer className="flex flex-col bg-tertiary-1">
+                <div className="flex flex-col items-center justify-center p-10 text-white lg:flex-row">
+                    <div className="m-4 flex w-full flex-col items-center justify-center text-center">
+                        <FooterLinks
+                            title="OUR POLICY"
+                            links={POLICY_LINKS}
+                            className="lg:items-start"
+                        />
+                    </div>
+                    <FooterLinks
+                        title="MENU"
+                        links={MENU_LINKS}
+                        className="m-4 w-full justify-center"
+                    />
+                    <address
+                        id="contactus"
+                        className="m-4 flex w-full flex-col items-center justify-center not-italic"
+                    >
+                        <div className="flex flex-col items-center justify-center text-center lg:items-start lg:text-left">
+                            <h2 className="pb-2 font-pt-sans text-2xl">
+                                CONTACT US
+                            </h2>
+                            <a
+                                className={contactClass}
+                                href="mailto:customerserv@example.com?subject=Inquiry%20Active%20Lift"
+                            >
+                                Email: customerserv@example.com
+                            </a>
+                            <a
+                                className={contactClass}
+                                href="tel:+639211234341"
+                            >
+                                Phone: +63 921 123 4341
+                            </a>
+                            <a
+                                className={contactClass}
+                                href={MAP_URL}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                Address: 945 New Saddle Drive West
+                                <br />
+                                Springfield, MA 01089
+                            </a>
+                        </div>
+                    </address>
+                </div>
+                <Link
+                    to="/home"
+                    preventScrollReset
+                    className="mx-auto mb-32 flex flex-col items-center justify-center pb-10 text-white"
+                >
+                    <img
+                        src="/images/main/white-logo.png"
+                        alt=""
+                        width="201"
+                        height="131"
+                        draggable="false"
+                        loading="lazy"
+                    />
+                    <span className="font-pt-sans">2023 Active Lift, LLC</span>
+                </Link>
+            </footer>
+        </section>
     );
 }
 
