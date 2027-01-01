@@ -1,83 +1,76 @@
-import useNavContext from "../hooks/use-navs-context";
-import { loadStripe } from "@stripe/stripe-js";
+import { useEffect, useRef, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
-import { useEffect, useState } from "react";
-import axios from "axios";
+import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import CheckoutForm from "../Components/CheckoutForm";
 import Loader from "../Components/Loader";
+import LoadError from "../Components/LoadError";
+import usePageTitle from "../hooks/use-page-title";
+import { stripePromise } from "../lib/stripe";
+import { errorMessage, useCreatePaymentIntentMutation } from "../store/api";
+import { selectCheckoutCart } from "../store/cartSlice";
 
 function Checkout() {
-    const { elementRefs } = useNavContext();
-    const [clientSecret, setClientSecret] = useState("");
-    const [paymentID, setPaymentID] = useState("");
-    const [loading, setLoading] = useState(true);
-
-    const stripePromise = loadStripe(
-        import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
-    );
-
-    const baseURL = "https://active-lift-server.onrender.com/";
+    usePageTitle("Checkout");
+    const cart = useSelector(selectCheckoutCart);
+    const [createPaymentIntent, { data, error }] =
+        useCreatePaymentIntentMutation();
+    const [stripeFailed, setStripeFailed] = useState(!stripePromise);
+    const requested = useRef(false);
 
     useEffect(() => {
-        const fetchClientSecret = async () => {
-            try {
-                axios
-                    .post(`${baseURL}create-payment-intent`, {
-                        amount: 50,
-                    })
-                    .then((response) => {
-                        setClientSecret(response.data.client_secret);
-                        setPaymentID(response.data.id);
-                    })
-                    .catch((error) => {
-                        console.error(error);
-                    })
-                    .finally(() => {
-                        setLoading(false);
-                    });
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            }
-        };
+        // One payment per visit, including under StrictMode's double effects.
+        if (requested.current) return;
+        requested.current = true;
+        createPaymentIntent(cart);
+    }, [cart, createPaymentIntent]);
 
-        fetchClientSecret();
+    useEffect(() => {
+        stripePromise?.catch(() => setStripeFailed(true));
     }, []);
 
-    const options = {
-        // passing the client secret obtained from the server
-        clientSecret: clientSecret,
-    };
+    let content = <Loader />;
+
+    if (stripeFailed) {
+        content = (
+            <LoadError
+                message="Payments are not available right now."
+                onRetry={() => window.location.reload()}
+            />
+        );
+    } else if (error) {
+        content = (
+            <LoadError
+                message={errorMessage(error)}
+                onRetry={() => createPaymentIntent(cart)}
+            />
+        );
+    } else if (data) {
+        content = (
+            <Elements
+                stripe={stripePromise}
+                options={{ clientSecret: data.clientSecret }}
+            >
+                <CheckoutForm
+                    clientSecret={data.clientSecret}
+                    totals={data.totals}
+                />
+            </Elements>
+        );
+    }
 
     return (
-        <div className="flex w-full flex-col font-pt-sans lg:py-20">
-            <div className="flex w-full flex-row pl-10 pt-8 text-center">
-                <h1 className="text-4xl text-primary-2">EXPRESS CHECKOUT</h1>
+        <main className="flex w-full flex-col font-pt-sans lg:py-20">
+            <div className="flex w-full flex-row justify-between px-4 pt-8 md:px-10">
+                <h1 className="text-3xl text-primary-2 md:text-4xl">
+                    EXPRESS CHECKOUT
+                </h1>
+                <Link className="self-center underline" to="/cart">
+                    Edit cart
+                </Link>
             </div>
-            {/* {loading ? (
-                <Loader></Loader>
-            ) : (
-                clientSecret && (
-                    <Elements stripe={stripePromise} options={options}>
-                        <CheckoutForm
-                            clientSecret={clientSecret}
-                            stripePromise={stripePromise}
-                            paymentID={paymentID}
-                        ></CheckoutForm>
-                    </Elements>
-                )
-            )} */}
-            {loading ? (
-                <Loader></Loader>
-            ) : (
-                <Elements stripe={stripePromise} options={options}>
-                    <CheckoutForm
-                        clientSecret={clientSecret}
-                        stripePromise={stripePromise}
-                        paymentID={paymentID}
-                    ></CheckoutForm>
-                </Elements>
-            )}
-        </div>
+            {content}
+        </main>
     );
 }
 

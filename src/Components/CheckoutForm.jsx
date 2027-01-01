@@ -1,132 +1,115 @@
+import { useRef, useState } from "react";
 import {
-    useStripe,
-    useElements,
     PaymentElement,
-    CardElement,
+    useElements,
+    useStripe,
 } from "@stripe/react-stripe-js";
-import { useSelector, useDispatch } from "react-redux";
-import { useState } from "react";
 import { ImSpinner3 } from "react-icons/im";
-import { useNavigate } from "react-router-dom";
-import { useCreateOrderMutation } from "../store";
+import { useDispatch, useSelector } from "react-redux";
+import { errorMessage, useCreateOrderMutation } from "../store/api";
+import { orderPlaced, selectCheckoutCart } from "../store/cartSlice";
+import OrderTotals from "./OrderTotals";
 
-const CheckoutForm = ({ clientSecret, stripePromise, paymentID }) => {
+function CheckoutForm({ clientSecret, totals }) {
     const stripe = useStripe();
     const elements = useElements();
     const dispatch = useDispatch();
-    const navigate = useNavigate();
-    const [isSubmitted, setIsSubmitted] = useState(false);
-    const [order, results] = useCreateOrderMutation();
+    const cart = useSelector(selectCheckoutCart);
+    const address = useSelector((state) => state.cart.address);
+    const [createOrder] = useCreateOrderMutation();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState("");
+    // A declined card is retried against the same order, not a second one.
+    const orderId = useRef(null);
 
-    const { subtotal, shipping, tax, total, shippingOption } = useSelector(
-        (state) => state.cart.total[0]
-    );
+    const pay = async () => {
+        // Validates the card fields first, so a typo does not create an order.
+        const { error: formError } = await elements.submit();
+        if (formError) return formError.message;
 
-    const { firstName, lastName, email, streetAdd1, streetAdd2, phone } =
-        useSelector((state) => state.cart.address[0]);
-
-    const orderData = {
-        firstName: firstName,
-        lastName: lastName,
-        email: email,
-        streetAdd1: streetAdd1,
-        streetAdd2: streetAdd2,
-        phone: phone,
-        subtotal: subtotal,
-        shipping: shipping,
-        tax: tax,
-        total: total,
-        shippingOption: shippingOption,
-    };
-
-    const isRegistered = () => {
-        localStorage.setItem("isRegistered", true);
-    };
-
-    const submitSpinner = () => {
-        setIsSubmitted((prevState) => !prevState);
-    };
-
-    const handlePayment = async (e) => {
-        e.preventDefault();
-        submitSpinner();
-
-        try {
-            const stripe = await stripePromise;
-
-            if (!stripe || !elements) {
-                // Stripe.js hasn't yet loaded.
-                // Make sure to disable form submission until Stripe.js has loaded.
-                return;
-            }
-
-            isRegistered();
-            const returnData = await order(orderData);
-
-            console.log(returnData.data.Message._id);
-
-            const result = await stripe.confirmPayment({
-                elements,
-                confirmParams: {
-                    return_url: `https://active-lift-website-project.vercel.app/success?id=${returnData.data.Message._id}`,
-                },
+        if (!orderId.current) {
+            const result = await createOrder({
+                ...address,
+                ...cart,
+                paymentIntentId: clientSecret.split("_secret_")[0],
             });
+            if (result.error) return errorMessage(result.error);
 
-            if (result.error) {
-                // Show error to your customer (for example, payment details incomplete)
-                console.log(result.error.message);
-            } else {
-                submitSpinner();
-            }
-        } catch (error) {
-            // Handle errors here
-            console.error("Mutation error:", error);
+            orderId.current = result.data.id;
+            dispatch(orderPlaced(result.data));
         }
+
+        // On success the browser leaves for return_url and this never resolves.
+        const { error: paymentError } = await stripe.confirmPayment({
+            elements,
+            confirmParams: {
+                return_url: `${window.location.origin}/success?id=${orderId.current}`,
+            },
+        });
+        return paymentError?.message;
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!stripe || !elements || isSubmitting) return;
+
+        setIsSubmitting(true);
+        setError("");
+
+        const problem = await pay().catch(
+            () => "Something went wrong. Please try again."
+        );
+
+        if (problem) setError(problem);
+        setIsSubmitting(false);
     };
 
     return (
-        <form className="form-checkout-container" onSubmit={handlePayment}>
+        <form className="form-checkout-container" onSubmit={handleSubmit}>
             <h2 className="mb-10 text-2xl text-primary-2">Payment Method</h2>
-            <PaymentElement />
-            <div className="mt-16 flex flex-col p-10 text-xl">
-                <div className="flex flex-row justify-between pb-4">
-                    <p className="font-bold">SUBTOTAL</p>
-                    <p>{`$${subtotal.toFixed(2)}`}</p>
-                </div>
-                <div className="flex flex-row justify-between pb-4">
-                    <p className="font-bold">SHIPPING</p>
-                    <p>{`$${shipping.toFixed(2)}`}</p>
-                </div>
-                <div className="flex flex-row justify-between pb-4">
-                    <p className="font-bold">TAX</p>
-                    <p>{`$${tax.toFixed(2)}`}</p>
-                </div>
-                <div className="flex flex-row justify-between pb-4">
-                    <p className="font-bold">TOTAL</p>
-                    <p>{`$${total.toFixed(2)}`}</p>
-                </div>
+            <PaymentElement
+                onLoadError={() =>
+                    setError(
+                        "The payment form could not be loaded. Please reload the page."
+                    )
+                }
+            />
+            <div className="mt-16 flex flex-col text-xl md:p-10">
+                <OrderTotals totals={totals} />
             </div>
 
             <div className="mt-6 text-sm text-gray-500">
                 <p>Demo</p>
                 <p>Card Number: 4242 4242 4242 4242</p>
-                <p>Expiration: 12/25</p>
-                <p>CVC: 242</p>
+                <p>Expiration: Any future date</p>
+                <p>CVC: Any 3 digits</p>
                 <p>Country: Any</p>
             </div>
 
+            {error && (
+                <p role="alert" className="mt-6 text-red-600">
+                    {error}
+                </p>
+            )}
+
             <button
-                className="mt-10 flex h-12 w-full items-center justify-center rounded-[8px] border-2 bg-primary-2 px-16 text-white hover:cursor-pointer"
-                disabled={!stripe}
+                className="mt-10 flex h-12 w-full items-center justify-center rounded-[8px] border-2 bg-primary-2 px-16 text-white disabled:opacity-70"
+                disabled={!stripe || isSubmitting}
             >
-                {isSubmitted ? (
-                    <ImSpinner3 className="animate-spin text-2xl"></ImSpinner3>
+                {isSubmitting ? (
+                    <>
+                        <ImSpinner3
+                            className="animate-spin text-2xl"
+                            aria-hidden="true"
+                        />
+                        <span className="sr-only">Processing payment</span>
+                    </>
                 ) : (
                     "Checkout"
                 )}
             </button>
         </form>
     );
-};
+}
 
 export default CheckoutForm;

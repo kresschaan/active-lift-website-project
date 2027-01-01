@@ -1,141 +1,154 @@
+import { useEffect } from "react";
 import { FaCheckCircle } from "react-icons/fa";
-import { clearState, useFetchOrderQuery } from "../store/index";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Loader from "../Components/Loader";
-import storage from "redux-persist/lib/storage";
+import LoadError from "../Components/LoadError";
+import usePageTitle from "../hooks/use-page-title";
+import { formatCents } from "../lib/money";
+import { useFetchOrderQuery } from "../store/api";
+import { orderSettled } from "../store/cartSlice";
+
+function statusText(status, redirectStatus) {
+    if (status === "paid") {
+        return "Your payment is confirmed and we are getting your order ready.";
+    }
+    if (redirectStatus === "succeeded") {
+        return "Your payment went through and is being confirmed. Reload this page to see the latest status.";
+    }
+    return "We have not received a payment for this order yet.";
+}
+
+function Receipt({ order, redirectStatus }) {
+    return (
+        <div className="p-6 lg:mb-10 lg:border lg:border-outline lg:p-10">
+            <h2 className="mb-8 text-2xl">Customer Information</h2>
+            <p className="mb-10">{statusText(order.status, redirectStatus)}</p>
+            <div className="flex w-full flex-col justify-evenly gap-6 xl:flex-row">
+                <div>
+                    <h3>Shipping Address:</h3>
+                    <p>{`${order.firstName} ${order.lastName}`}</p>
+                    <p>{order.streetAdd1}</p>
+                    <p>{order.streetAdd2}</p>
+                    <p>{`${order.city}, ${order.state} ${order.zip}`}</p>
+                    <p>Phone: {order.phone}</p>
+                    <p>Shipping Method: {order.shippingOption}</p>
+                </div>
+                <div>
+                    <h3>Payment Method:</h3>
+                    <p>Card, processed by Stripe</p>
+                    <dl className="mt-5">
+                        {[
+                            ["Shipping:", order.shippingCents],
+                            ["Tax:", order.taxCents],
+                            ["Total:", order.totalCents],
+                        ].map(([label, cents]) => (
+                            <div
+                                key={label}
+                                className="flex flex-row justify-between"
+                            >
+                                <dt>{label}</dt>
+                                <dd>{formatCents(cents)}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 function Success() {
-    let customerInfo = "";
-    const navigate = useNavigate();
     const dispatch = useDispatch();
-    let [searchParams, setSearchParams] = useSearchParams();
+    const [searchParams] = useSearchParams();
+    const id = searchParams.get("id");
+    const redirectStatus = searchParams.get("redirect_status");
+    const saved = useSelector((state) => state.cart.order);
+    const isSavedOrder = Boolean(id) && saved?.id === id;
 
-    const clearPersistedData = async () => {
-        dispatch(clearState());
-    };
-
-    if (!searchParams.get("id")) {
-        navigate("/home");
-    }
-
-    const { data, error, isLoading } = useFetchOrderQuery(
-        searchParams.get("id")
+    const {
+        data: order,
+        error,
+        refetch,
+    } = useFetchOrderQuery(
+        { id, accessToken: saved?.accessToken },
+        { skip: !isSavedOrder }
     );
 
-    const handleConfirm = () => {
-        clearPersistedData();
-        navigate("/shop");
-    };
+    const isPaid = order?.status === "paid" || redirectStatus === "succeeded";
+    const shouldSettle = Boolean(order) && isPaid && !saved?.settled;
 
-    if (isLoading) {
-        return <Loader></Loader>;
-    }
+    usePageTitle(isPaid ? "Order confirmed" : "Order");
 
-    if (!isLoading) {
-        const {
-            firstName,
-            lastName,
-            email,
-            phone,
-            streetAdd1,
-            streetAdd2,
-            subtotal,
-            tax,
-            total,
-            shipping,
-            shippingOption,
-        } = data;
+    useEffect(() => {
+        if (shouldSettle) dispatch(orderSettled());
+    }, [shouldSettle, dispatch]);
 
-        customerInfo = (
-            <div className="w-full px-4 pb-14 font-pt-sans lg:px-20" action="">
-                <div className="p-10 lg:mb-10 lg:border lg:border-outline">
-                    <div className="mb-8 text-2xl">
-                        <p>Customer Information</p>
-                    </div>
-                    <div className="mb-10">
-                        <p>
-                            Your order is confirmed and we are getting it ready.
-                            A confirmation email has been sent to {email}. Check
-                            your email for updates on your order status.
-                        </p>
-                    </div>
-                    <div className="flex w-full flex-col justify-evenly xl:flex-row">
-                        <div className="flex flex-col">
-                            <h2>Shipping Address:</h2>
-                            <p>{`${firstName} ${lastName}`}</p>
-                            <p>{streetAdd1}</p>
-                            <p>{streetAdd2}</p>
-                            <p>Phone: {phone}</p>
-                            <p>Shipping Method: {shippingOption}</p>
-                        </div>
-                        <div className="flex flex-col ">
-                            <h2>Payment Method:</h2>
-                            <p>VISA ending with 4242</p>
+    if (!id) return <Navigate to="/home" replace />;
 
-                            <div className="mt-5 flex flex-row justify-between">
-                                <h2>Shipping:</h2>
-                                <p>{`$${parseFloat(shipping).toFixed(2)}`}</p>
-                            </div>
+    let details;
 
-                            <div className="flex flex-row justify-between">
-                                <h2>Tax:</h2>
-                                <p>{`$${parseFloat(tax).toFixed(2)}`}</p>
-                            </div>
-
-                            <div className="flex flex-row justify-between">
-                                <h2>Total:</h2>
-                                <p>{`$${parseFloat(total).toFixed(2)}`}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="flex flex-col">
-                    <button
-                        className="rounded-[8px] border-2 bg-primary-gray-3 p-4 font-pt-sans text-xl font-bold text-white hover:cursor-pointer"
-                        onClick={() => handleConfirm()}
-                    >
-                        Continue Shopping
-                    </button>
-                </div>
-            </div>
+    if (!isSavedOrder) {
+        details = (
+            <p className="p-10">
+                Order details are only available in the browser that placed the
+                order.
+            </p>
         );
+    } else if (order) {
+        details = <Receipt order={order} redirectStatus={redirectStatus} />;
+    } else if (error) {
+        details = (
+            <LoadError
+                message="Your order details could not be loaded."
+                onRetry={refetch}
+            />
+        );
+    } else {
+        return <Loader />;
     }
+
+    const needsPayment = Boolean(order) && !isPaid;
 
     return (
-        <>
-            <div className="z-30 hidden p-20 md:absolute">
+        <main className="relative flex min-h-screen flex-col items-center justify-center lg:flex-row">
+            <div className="z-10 m-4 flex flex-1 flex-col items-center justify-center rounded-xl bg-white/90 lg:rounded-none">
+                <div className="flex flex-row px-4 pt-10 lg:mb-16">
+                    {isPaid && (
+                        <FaCheckCircle
+                            className="mx-2 mt-1 shrink-0 text-3xl text-tertiary-1"
+                            aria-hidden="true"
+                        />
+                    )}
+                    <h1 className="font-pt-sans text-2xl tracking-wider md:text-4xl">
+                        {needsPayment
+                            ? "Payment was not completed"
+                            : isPaid
+                              ? "Thank you for your order!"
+                              : "Your order"}
+                    </h1>
+                </div>
+
+                <div className="flex w-full flex-col px-4 pb-14 font-pt-sans lg:px-20">
+                    {details}
+                    <Link
+                        className="rounded-[8px] border-2 bg-primary-gray-3 p-4 text-center text-xl font-bold text-white"
+                        to={needsPayment ? "/cart" : "/shop"}
+                    >
+                        {needsPayment ? "Return to Cart" : "Continue Shopping"}
+                    </Link>
+                </div>
+            </div>
+
+            <div className="absolute inset-0 lg:static lg:h-screen lg:flex-1">
                 <img
-                    src="/images/main/black-logo.png"
-                    alt="Main Logo - Active Lift"
+                    className="h-full w-full object-cover"
+                    src="/images/checkout/checkout-img.jpg"
+                    alt=""
                     draggable="false"
-                    loading="lazy"
                 />
             </div>
-            <div className="flex h-screen flex-col items-center justify-center md:flex-row">
-                <div className="shadow-md lg:shadow-none absolute z-10 flex flex-1 flex-col items-center justify-center rounded-xl bg-white/90 text-justify lg:relative lg:rounded-none">
-                    <div className="mt-20 flex flex-row">
-                        <FaCheckCircle className="mx-2 mt-1 text-3xl text-tertiary-1"></FaCheckCircle>
-                        <h1 className="font-pt-sans text-2xl tracking-wider md:text-4xl lg:mb-16 lg:text-4xl">
-                            Thank you for your order!
-                        </h1>
-                    </div>
-
-                    {customerInfo}
-                </div>
-
-                <div className="flex h-full w-screen flex-1 items-center">
-                    <img
-                        className="relative h-full w-full object-cover"
-                        src="/images/checkout/checkout-img.jpg"
-                        alt="Success - Active Lift"
-                        draggable="false"
-                        loading="lazy"
-                    />
-                </div>
-            </div>
-        </>
+        </main>
     );
 }
 
